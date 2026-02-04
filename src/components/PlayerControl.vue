@@ -19,6 +19,14 @@
       <button @click="handlePlayMode" title="播放模式">
         {{ playModeIcon[playMode] }}
       </button>
+      <button 
+        @click="handleToggleFavorite" 
+        class="favorite-btn"
+        :class="{ active: isFavorite }"
+        title="收藏"
+      >
+        {{ isFavorite ? '❤️' : '🤍' }}
+      </button>
     </div>
     
     <div class="speed-control">
@@ -35,8 +43,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { audioPlayer } from '../utils/audioPlayer'
+import { favoritesManager } from '../utils/favoritesManager'
+import { storage } from '../utils/storage'
 import { formatTime } from '../utils/fileHelper'
 
 const isPlaying = ref(false)
@@ -44,6 +54,7 @@ const currentTime = ref(0)
 const duration = ref(0)
 const playMode = ref('list')
 const speed = ref('1.0')
+const isFavorite = ref(false)
 
 const playModeIcon = {
   list: '🔁',
@@ -73,6 +84,7 @@ function handlePlayMode() {
   const currentIndex = modes.indexOf(playMode.value)
   playMode.value = modes[(currentIndex + 1) % modes.length]
   audioPlayer.setPlayMode(playMode.value)
+  storage.set('playMode', playMode.value)
 }
 
 function handleSeek(event) {
@@ -84,6 +96,15 @@ function handleSeek(event) {
 
 function handleSpeedChange() {
   audioPlayer.setPlaybackSpeed(parseFloat(speed.value))
+  storage.set('playbackSpeed', speed.value)
+}
+
+function handleToggleFavorite() {
+  const currentTrack = audioPlayer.getCurrentTrack()
+  if (currentTrack) {
+    const newState = favoritesManager.toggle(currentTrack)
+    isFavorite.value = newState
+  }
 }
 
 function handleTimeUpdate(time, dur) {
@@ -93,10 +114,18 @@ function handleTimeUpdate(time, dur) {
 
 function handlePlay(track) {
   isPlaying.value = true
+  updateFavoriteStatus()
 }
 
 function handlePause() {
   isPlaying.value = false
+}
+
+function updateFavoriteStatus() {
+  const currentTrack = audioPlayer.getCurrentTrack()
+  if (currentTrack) {
+    isFavorite.value = favoritesManager.isFavorite(currentTrack.id)
+  }
 }
 
 onMounted(() => {
@@ -114,6 +143,9 @@ onMounted(() => {
     speed.value = settings.playbackSpeed.toString()
     audioPlayer.setPlaybackSpeed(settings.playbackSpeed)
   }
+  
+  // 初始化收藏状态
+  updateFavoriteStatus()
 })
 
 onUnmounted(() => {
@@ -194,6 +226,15 @@ onUnmounted(() => {
   height: 50px !important;
   font-size: 22px !important;
   background: linear-gradient(135deg, #ff6b6b 0%, #ff8e53 100%) !important;
+}
+
+.favorite-btn {
+  transition: all 0.3s ease;
+}
+
+.favorite-btn.active {
+  transform: scale(1.15);
+  background: rgba(255, 107, 107, 0.3) !important;
 }
 
 .speed-control select {

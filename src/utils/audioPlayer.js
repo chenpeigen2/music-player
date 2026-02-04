@@ -1,3 +1,5 @@
+import { historyManager } from './historyManager.js'
+
 /**
  * 音频播放器类
  * 核心功能：简单、高效、稳定的音频播放
@@ -18,6 +20,7 @@ export class AudioPlayer {
     this.onPause = null
     this.onEnded = null
     this.onError = null
+    this.onPlaylistChange = null
     
     this.setupEventListeners()
   }
@@ -47,6 +50,11 @@ export class AudioPlayer {
   setPlaylist(playlist, startIndex = 0) {
     this.playlist = playlist
     this.currentIndex = startIndex
+    
+    // 通知播放列表变化
+    if (this.onPlaylistChange) {
+      this.onPlaylistChange(playlist)
+    }
   }
 
   getPlaylist() {
@@ -71,6 +79,10 @@ export class AudioPlayer {
       this.audio.play()
         .then(() => {
           this.isPlaying = true
+          
+          // 记录播放历史
+          historyManager.record(track)
+          
           if (this.onPlay) {
             this.onPlay(track)
           }
